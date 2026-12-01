@@ -9,11 +9,12 @@ import type { Updater } from "../lib/storage";
 
 const subjectsForGrade = (grade: string) => {
   if (grade === "4 класс") return ["Олимпиадная математика"];
-  if (grade === "5 класс" || grade === "6 класс") return ["Математика"];
+  if (grade === "5 класс") return ["Математика"];
+  if (grade === "6 класс") return ["Математика", "Математика повышенного уровня"];
   if (grade === "9 класс") return ["Алгебра", "Геометрия", "ОГЭ-Матем", "ОГЭ-Инфа"];
   return ["Алгебра", "Геометрия"];
 };
-const ALL_SUBJECTS = ["Олимпиадная математика", "Математика", "Алгебра", "Геометрия", "ОГЭ-Матем", "ОГЭ-Инфа"];
+const ALL_SUBJECTS = ["Олимпиадная математика", "Математика", "Математика повышенного уровня", "Алгебра", "Геометрия", "ОГЭ-Матем", "ОГЭ-Инфа"];
 // Legacy label for what's now "ОГЭ-Матем" — notes saved under the old name
 // before this rename still carry it verbatim in stored data (subject is
 // snapshotted on the note, not looked up live), so anywhere a subject is
