@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, GripVertical, Layers, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
-import { Card, GhostButton, PageHeader, Pill, PrimaryButton, Select, TextArea, TextInput } from "../components/ui";
+import { Check, GripVertical, Layers, Plus, Search, Trash2, X } from "lucide-react";
+import { Card, PageHeader, Pill, PrimaryButton, Select, TextArea, TextInput } from "../components/ui";
 import { AttachmentsField, LargeAttachmentList } from "../components/Attachments";
 import { fmtDateRu, GRADES, lessonLabel, uid } from "../lib/utils";
-import { STARTER_CONTENT } from "../lib/methodologyContent";
 import type { Attachment, Lesson, MethodNote, MethodNoteAttachments, MethodNoteTabKey, MethodNoteTabs, Student, Task } from "../lib/types";
 import type { Updater } from "../lib/storage";
 
@@ -109,13 +108,11 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
 
   const coverage = useMemo(() => {
     let complete = 0;
-    const missing: MethodNote[] = [];
     for (const note of filteredNotes) {
       const tabs = getTabs(note);
       if ((Object.keys(EMPTY_TABS) as MethodNoteTabKey[]).every((key) => tabs[key]?.trim())) complete++;
-      if (!STARTER_CONTENT[`${note.grade}|${displaySubject(note.subject)}|${note.topic}`]) missing.push(note);
     }
-    return { complete, missing };
+    return { complete };
   }, [filteredNotes]);
 
   const relatedCount = active ? tasks.filter((t) => t.topic === active.topic).length : 0;
@@ -140,58 +137,6 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
     if (!active) return;
     saveNotes((notes) => notes.map((n) => (n.id === activeId ? { ...n, tabs: draftTabs, updatedAt: Date.now() } : n)));
     showToast("Заметка сохранена");
-  };
-
-  const starterForActive = active ? STARTER_CONTENT[`${active.grade}|${displaySubject(active.subject)}|${active.topic}`] : undefined;
-
-  const handleFillStarter = () => {
-    if (!active || !starterForActive) return;
-    const next: MethodNoteTabs = { ...draftTabs };
-    (Object.keys(starterForActive) as MethodNoteTabKey[]).forEach((k) => {
-      const value = starterForActive[k];
-      if (value && !next[k]?.trim()) next[k] = value;
-    });
-    setDraftTabs(next);
-    saveNotes((notes) => notes.map((n) => (n.id === activeId ? { ...n, tabs: next, updatedAt: Date.now() } : n)));
-    showToast("Вкладки заполнены типовым текстом");
-  };
-
-  // Shared by the preview count below and the actual (retry-safe) write —
-  // takes the base list as a parameter instead of closing over `notes` so a
-  // stale-write retry (see Updater in lib/storage.ts) recomputes it against
-  // fresh data rather than this render's possibly-outdated snapshot.
-  const fillAllStarter = (base: MethodNote[]) => {
-    const filteredIds = new Set(filteredNotes.map((n) => n.id));
-    let filledCount = 0;
-    const next = base.map((n) => {
-      if (!filteredIds.has(n.id)) return n;
-      const starter = STARTER_CONTENT[`${n.grade}|${displaySubject(n.subject)}|${n.topic}`];
-      if (!starter) return n;
-      const nextTabs: MethodNoteTabs = { ...getTabs(n) };
-      let changed = false;
-      (Object.keys(starter) as MethodNoteTabKey[]).forEach((k) => {
-        const value = starter[k];
-        if (value && !nextTabs[k]?.trim()) {
-          nextTabs[k] = value;
-          changed = true;
-        }
-      });
-      if (!changed) return n;
-      filledCount++;
-      return { ...n, tabs: nextTabs, updatedAt: Date.now() };
-    });
-    return { next, filledCount };
-  };
-
-  const handleFillAllStarter = () => {
-    const { next, filledCount } = fillAllStarter(notes);
-    if (filledCount === 0) {
-      showToast(coverage.complete === filteredNotes.length ? "Все поля тем уже заполнены" : "Для оставшихся пустых полей нет типового текста");
-      return;
-    }
-    saveNotes((notes) => fillAllStarter(notes).next);
-    if (active) setDraftTabs(getTabs(next.find((n) => n.id === active.id) || null));
-    showToast(`Заполнено тем: ${filledCount}`);
   };
 
   const startEditTopic = () => {
@@ -306,21 +251,10 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
               options={["Все предметы", ...(gradeFilter === "Все классы" ? ALL_SUBJECTS : subjectsForGrade(gradeFilter))]}
             />
           </div>
-          <GhostButton icon={Sparkles} onClick={handleFillAllStarter} disabled={filteredNotes.length === 0}>
-            Заполнить всё типовым текстом
-          </GhostButton>
         </div>
         <p className="mt-2 text-xs text-gray-500" role="status">
           Полностью заполнено тем: {coverage.complete} из {filteredNotes.length}
         </p>
-        {coverage.missing.length > 0 && (
-          <details className="mt-2 text-xs text-amber-700">
-            <summary>Без типового текста: {coverage.missing.length}</summary>
-            <ul className="mt-1 list-disc pl-4">
-              {coverage.missing.map((note) => <li key={note.id}>{note.grade} · {displaySubject(note.subject)} · {note.topic}</li>)}
-            </ul>
-          </details>
-        )}
       </Card>
 
       <div className="flex gap-4 flex-col md:flex-row">
@@ -460,15 +394,6 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
                 </div>
                 <div className="flex items-center gap-2">
                   {relatedCount > 0 && <Pill tone="type">{relatedCount} задач в базе</Pill>}
-                  {starterForActive && (
-                    <button
-                      onClick={handleFillStarter}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition"
-                      title="Подставить типовой текст учебника в пустые вкладки"
-                    >
-                      <Sparkles size={13} /> Заполнить типовым текстом
-                    </button>
-                  )}
                   <button
                     onClick={() => {
                       if (window.confirm(`Удалить тему «${active.topic}»?`)) handleDelete(active.id);
