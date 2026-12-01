@@ -106,15 +106,6 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
     });
   }, [notes, gradeFilter, subjectFilter, query]);
 
-  const coverage = useMemo(() => {
-    let complete = 0;
-    for (const note of filteredNotes) {
-      const tabs = getTabs(note);
-      if ((Object.keys(EMPTY_TABS) as MethodNoteTabKey[]).every((key) => tabs[key]?.trim())) complete++;
-    }
-    return { complete };
-  }, [filteredNotes]);
-
   const relatedCount = active ? tasks.filter((t) => t.topic === active.topic).length : 0;
   const topicLessons = active
     ? lessons.filter((l) => l.noteId === active.id).sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))
@@ -252,9 +243,6 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
             />
           </div>
         </div>
-        <p className="mt-2 text-xs text-gray-500" role="status">
-          Полностью заполнено тем: {coverage.complete} из {filteredNotes.length}
-        </p>
       </Card>
 
       <div className="flex gap-4 flex-col md:flex-row">
@@ -379,18 +367,7 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
                     </h3>
                   )}
                   {active.grade && <Pill tone="level">{active.grade}</Pill>}
-                  <label className="flex items-center gap-2 text-xs text-gray-500">
-                    Раздел
-                    <Select
-                      value={displaySubject(active.subject)}
-                      options={Array.from(new Set([displaySubject(active.subject), ...subjectsForGrade(active.grade)]))}
-                      onChange={(subject) => {
-                        saveNotes((notes) => notes.map((n) => n.id === active.id ? { ...n, subject, updatedAt: Date.now() } : n));
-                        showToast("Раздел темы изменён");
-                      }}
-                      className="max-w-full"
-                    />
-                  </label>
+                  {active.subject && <Pill>{displaySubject(active.subject)}</Pill>}
                 </div>
                 <div className="flex items-center gap-2">
                   {relatedCount > 0 && <Pill tone="type">{relatedCount} задач в базе</Pill>}
