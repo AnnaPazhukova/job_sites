@@ -27,7 +27,7 @@ export const MONTHS_RU = [
 ];
 export const WEEKDAYS_RU = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
-export const GRADES = ["5 класс", "6 класс", "7 класс", "8 класс", "9 класс", "10 класс", "11 класс"];
+export const GRADES = ["4 класс", "5 класс", "6 класс", "7 класс", "8 класс", "9 класс", "10 класс", "11 класс"];
 
 export const SUBSCRIPTION_SIZES = [2, 4, 6, 8, 12];
 

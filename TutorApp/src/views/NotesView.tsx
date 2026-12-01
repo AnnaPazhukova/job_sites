@@ -8,11 +8,12 @@ import type { Attachment, Lesson, MethodNote, MethodNoteAttachments, MethodNoteT
 import type { Updater } from "../lib/storage";
 
 const subjectsForGrade = (grade: string) => {
+  if (grade === "4 класс") return ["Олимпиадная математика"];
   if (grade === "5 класс" || grade === "6 класс") return ["Математика"];
   if (grade === "9 класс") return ["Алгебра", "Геометрия", "ОГЭ-Матем", "ОГЭ-Инфа"];
   return ["Алгебра", "Геометрия"];
 };
-const ALL_SUBJECTS = ["Математика", "Алгебра", "Геометрия", "ОГЭ-Матем", "ОГЭ-Инфа"];
+const ALL_SUBJECTS = ["Олимпиадная математика", "Математика", "Алгебра", "Геометрия", "ОГЭ-Матем", "ОГЭ-Инфа"];
 // Legacy label for what's now "ОГЭ-Матем" — notes saved under the old name
 // before this rename still carry it verbatim in stored data (subject is
 // snapshotted on the note, not looked up live), so anywhere a subject is
@@ -57,7 +58,7 @@ function getTabs(note: MethodNote | null): MethodNoteTabs {
 const emptyNote = (): MethodNote => ({
   id: uid(),
   topic: "",
-  grade: NOTE_GRADES[1],
+  grade: "6 класс",
   subject: "Математика",
   tabs: { ...EMPTY_TABS },
   updatedAt: Date.now(),
@@ -110,7 +111,7 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
     ? lessons.filter((l) => l.noteId === active.id).sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))
     : [];
 
-  const [newGrade, setNewGrade] = useState(NOTE_GRADES[1]);
+  const [newGrade, setNewGrade] = useState("6 класс");
   const [newSubject, setNewSubject] = useState("Математика");
 
   const handleCreate = () => {
