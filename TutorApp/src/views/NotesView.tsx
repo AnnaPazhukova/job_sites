@@ -423,7 +423,18 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
                     </h3>
                   )}
                   {active.grade && <Pill tone="level">{active.grade}</Pill>}
-                  {active.subject && <Pill>{displaySubject(active.subject)}</Pill>}
+                  <label className="flex items-center gap-2 text-xs text-gray-500">
+                    Раздел
+                    <Select
+                      value={displaySubject(active.subject)}
+                      options={Array.from(new Set([displaySubject(active.subject), ...subjectsForGrade(active.grade)]))}
+                      onChange={(subject) => {
+                        saveNotes((notes) => notes.map((n) => n.id === active.id ? { ...n, subject, updatedAt: Date.now() } : n));
+                        showToast("Раздел темы изменён");
+                      }}
+                      className="max-w-full"
+                    />
+                  </label>
                 </div>
                 <div className="flex items-center gap-2">
                   {relatedCount > 0 && <Pill tone="type">{relatedCount} задач в базе</Pill>}
