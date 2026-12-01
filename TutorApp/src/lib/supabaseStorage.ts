@@ -79,7 +79,10 @@ export class SupabaseAdapter implements DataAdapter {
     if (!userId) return null;
 
     const { data, error } = await supabase.from("app_kv").select("value, updated_at").eq("user_id", userId).eq("key", key).maybeSingle();
-    if (error || !data) return null;
+    // A failed refresh is not an absent row: rebasing an edit onto an empty
+    // fallback after a network error could discard the existing collection.
+    if (error) throw error;
+    if (!data) return null;
 
     lastKnownUpdatedAt[`${userId}:${key}`] = data.updated_at;
     if (this.allRowsPromise) {

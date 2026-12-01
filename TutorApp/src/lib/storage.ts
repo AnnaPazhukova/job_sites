@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPersistenceQueue } from "./persistenceQueue";
 
 /**
  * Data access is behind this adapter interface so the localStorage
@@ -89,15 +90,36 @@ export function useStore<T>(key: string, initial: T): [T, (next: Updater<T>) => 
   // fire back-to-back before React re-renders and `value` catches up.
   const valueRef = useRef(value);
   valueRef.current = value;
+  const confirmedRef = useRef(initial);
+  const revisionRef = useRef(0);
+  const initialReadRef = useRef<Promise<void>>(Promise.resolve());
+
+  const enqueue = useMemo(() => {
+    const adapter = dataAdapter;
+    return createPersistenceQueue<T>({
+      ready: () => initialReadRef.current,
+      getConfirmed: () => confirmedRef.current,
+      setConfirmed: (saved) => { confirmedRef.current = saved; },
+      write: (saved) => adapter.set(key, saved),
+      refetch: adapter.refetch ? async () => (await adapter.refetch!<T>(key)) ?? initial : undefined,
+      isConflict: (error) => error instanceof StaleWriteError,
+    });
+    // The initial value is a fallback for a genuinely absent server row.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    initialReadRef.current = (async () => {
       const stored = await dataAdapter.get<T>(key);
       if (!cancelled) {
+        confirmedRef.current = stored ?? initial;
         if (stored != null) {
-          valueRef.current = stored;
-          setValue(stored);
+          // Don't replace an edit made while the initial read was pending.
+          if (revisionRef.current === 0) {
+            valueRef.current = stored;
+            setValue(stored);
+          }
         }
         setLoaded(true);
       }
@@ -112,35 +134,22 @@ export function useStore<T>(key: string, initial: T): [T, (next: Updater<T>) => 
     (next: Updater<T>) => {
       const isUpdater = typeof next === "function";
       const applied = isUpdater ? (next as (prev: T) => T)(valueRef.current) : (next as T);
+      const revision = ++revisionRef.current;
       valueRef.current = applied;
       setValue(applied);
 
-      dataAdapter.set(key, applied).catch(async (err) => {
-        // A conflict means the server's copy of this key moved since this
-        // tab last read it. If the caller gave us an updater, recompute it
-        // against a fresh server read instead of this tab's stale snapshot
-        // — that reapplies just the intended change on top of whatever
-        // changed elsewhere (e.g. a student's cancellation request), rather
-        // than either losing the edit or clobbering theirs. A plain value
-        // has nothing to recompute from, so it falls straight through to
-        // the same "tell the tutor to refresh" path as a repeated conflict.
-        if (isUpdater && err instanceof StaleWriteError && dataAdapter.refetch) {
-          try {
-            const fresh = (await dataAdapter.refetch<T>(key)) ?? valueRef.current;
-            const merged = (next as (prev: T) => T)(fresh);
-            await dataAdapter.set(key, merged);
-            valueRef.current = merged;
-            setValue(merged);
-            return;
-          } catch (retryErr) {
-            onPersistError?.(key, retryErr);
-            return;
-          }
+      enqueue(next).then((saved) => {
+        // A completed conflict retry may contain another device's changes,
+        // but must never replace a newer edit still waiting in this queue.
+        if (revisionRef.current === revision) {
+          valueRef.current = saved;
+          setValue(saved);
         }
+      }).catch((err) => {
         onPersistError?.(key, err);
       });
     },
-    [key]
+    [key, enqueue]
   );
 
   return [value, persist, loaded];

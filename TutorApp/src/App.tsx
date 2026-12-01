@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
-import { lazyWithReload } from "./lib/lazyWithReload";
+import { lazyWithReload, loadWithReload } from "./lib/lazyWithReload";
 import {
   Bell,
   BookOpen,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { setPersistErrorHandler, StaleWriteError, useStore } from "./lib/storage";
 import { isLessonPast, paymentStateOf } from "./lib/utils";
-import { reportPersistError } from "./lib/sentry";
+import { reportPersistError, Sentry } from "./lib/sentry";
 import type { Group, Homework, Lesson, MessagesByStudent, MethodNote, MonthlyReport, Student, Task, ViewId } from "./lib/types";
 
 // Each view (and the methodology template library that NotesView pulls in)
@@ -121,7 +121,11 @@ export default function App({ userEmail, onSignOut }: AppProps) {
   useEffect(() => {
     if (!seedFlagsLoaded || !tasksLoaded || !notesLoaded) return;
     if (seedFlags.contentV1) return;
-    import("./data/seedContent").then(({ SEED_TASKS_DATA, SEED_NOTES_DATA }) => {
+    loadWithReload(
+      () => import("./data/seedContent"),
+      (module) => Boolean(module && Array.isArray(module.SEED_TASKS_DATA) && Array.isArray(module.SEED_NOTES_DATA)),
+      "Seed content is missing required exports",
+    ).then(({ SEED_TASKS_DATA, SEED_NOTES_DATA }) => {
       // Two tabs/devices open at once can both pass the `contentV1` check
       // above before either has written it back — this happened in
       // production and appended the whole starter set twice (with fresh
@@ -141,6 +145,9 @@ export default function App({ userEmail, onSignOut }: AppProps) {
         return toAdd.length ? [...notes, ...toAdd] : notes;
       });
       saveSeedFlags((flags) => ({ ...flags, contentV1: true }));
+    }).catch((error) => {
+      Sentry.captureException(error, { tags: { source: "seed-content" } });
+      showToast("Не удалось загрузить начальные материалы — обновите страницу и повторите");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedFlagsLoaded, tasksLoaded, notesLoaded]);
