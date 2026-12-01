@@ -107,6 +107,17 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
     });
   }, [notes, gradeFilter, subjectFilter, query]);
 
+  const coverage = useMemo(() => {
+    let complete = 0;
+    const missing: MethodNote[] = [];
+    for (const note of filteredNotes) {
+      const tabs = getTabs(note);
+      if ((Object.keys(EMPTY_TABS) as MethodNoteTabKey[]).every((key) => tabs[key]?.trim())) complete++;
+      if (!STARTER_CONTENT[`${note.grade}|${displaySubject(note.subject)}|${note.topic}`]) missing.push(note);
+    }
+    return { complete, missing };
+  }, [filteredNotes]);
+
   const relatedCount = active ? tasks.filter((t) => t.topic === active.topic).length : 0;
   const topicLessons = active
     ? lessons.filter((l) => l.noteId === active.id).sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))
@@ -175,7 +186,7 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
   const handleFillAllStarter = () => {
     const { next, filledCount } = fillAllStarter(notes);
     if (filledCount === 0) {
-      showToast("Нечего заполнять: в текущем списке нет тем с типовым текстом");
+      showToast(coverage.complete === filteredNotes.length ? "Все поля тем уже заполнены" : "Для оставшихся пустых полей нет типового текста");
       return;
     }
     saveNotes((notes) => fillAllStarter(notes).next);
@@ -299,6 +310,17 @@ export function NotesView({ notes, saveNotes, tasks, lessons, students, onOpenLe
             Заполнить всё типовым текстом
           </GhostButton>
         </div>
+        <p className="mt-2 text-xs text-gray-500" role="status">
+          Полностью заполнено тем: {coverage.complete} из {filteredNotes.length}
+        </p>
+        {coverage.missing.length > 0 && (
+          <details className="mt-2 text-xs text-amber-700">
+            <summary>Без типового текста: {coverage.missing.length}</summary>
+            <ul className="mt-1 list-disc pl-4">
+              {coverage.missing.map((note) => <li key={note.id}>{note.grade} · {displaySubject(note.subject)} · {note.topic}</li>)}
+            </ul>
+          </details>
+        )}
       </Card>
 
       <div className="flex gap-4 flex-col md:flex-row">

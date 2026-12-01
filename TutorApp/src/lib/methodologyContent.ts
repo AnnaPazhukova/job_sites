@@ -1,4 +1,5 @@
 import type { MethodNoteTabKey } from "./types";
+import { ADDITIONAL_CONTENT } from "./methodologyAdditionalContent";
 
 /**
  * Typical textbook-style content for methodology topics, keyed by the exact
@@ -9,7 +10,7 @@ import type { MethodNoteTabKey } from "./types";
  */
 export type StarterTabs = Partial<Record<MethodNoteTabKey, string>>;
 
-export const STARTER_CONTENT: Record<string, StarterTabs> = {
+const BASE_STARTER_CONTENT: Record<string, StarterTabs> = {
   // ---- 5 класс | Математика ----
   "5 класс|Математика|Обозначение натуральных чисел": {
     theory:
@@ -3660,3 +3661,5 @@ export const STARTER_CONTENT: Record<string, StarterTabs> = {
     homework: "Регулярно решать полные пробные варианты ОГЭ по информатике с разбором ошибок до самого экзамена.",
   },
 };
+
+export const STARTER_CONTENT: Record<string, StarterTabs> = { ...BASE_STARTER_CONTENT, ...ADDITIONAL_CONTENT };
